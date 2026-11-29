@@ -212,7 +212,7 @@ def server(input, output, session):
     happiness_server("happiness", my_data, myplots, send_plotly, data_ready)
     geodata_server("geodata", my_data, myplots, send_plotly, data_ready)
     information_server("information", my_data, myplots, send_plotly, data_ready)
-    form_server("form")
+    form_server("form", my_data)
     chat_server("chatbot", data_ready, data_cache)
 
 app = App(app_ui, server, static_assets={"/www": assets_folder})

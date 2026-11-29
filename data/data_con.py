@@ -9,7 +9,7 @@ class DataLoader:
         load_dotenv() # comment when deploying
         # This is the file path to the data
         # self.path: str = 'data/WHR2024.csv'
-        self.DUCKD_DIR: str = "data/encrypted_data.duckdb"
+        self.path: str = "data/encrypted_data.duckdb"
         # Ensure we load at least the columns we need for the app
         self.COLUMNS = [
             "Year",
@@ -25,6 +25,21 @@ class DataLoader:
         if self.happiness_data is None:
             raise ValueError("Data not loaded. Please call load_data() first.")
 
+    def _connect_duckdb(self, is_encrypted: bool) -> duckdb.DuckDBPyConnection:
+        con = None
+        try:
+            con = duckdb.connect()
+            if is_encrypted:
+                con.execute("""
+                    INSTALL httpfs;
+                    LOAD httpfs;
+                """)
+            return con
+        except Exception:
+            if con is not None:
+                con.close()
+            raise
+
     async def load_data(self) -> pd.DataFrame:
         # CSV file
         # self.happiness_data = await asyncio.to_thread(
@@ -33,34 +48,34 @@ class DataLoader:
         #     usecols=self.COLUMNS,
         # )
         # DuckDB file
-        self.happiness_data = await self.get_data_duckdb('SELECT Year, "Country name", "Ladder score", "Explained by: Log GDP per capita" FROM whr2024')
+        self.happiness_data = await self.get_data_duckdb(
+            'SELECT Year, "Country name", "Ladder score", "Explained by: Log GDP per capita" FROM whr2024',
+            is_encrypted=True,
+        )
 
         self.country_list = self.happiness_data["Country name"].unique().tolist()
         self.dict_years = {str(year): str(year) for year in sorted(self.happiness_data['Year'].unique())}
         return self.happiness_data
 
     # It runs duckdb calls on a thread
-    async def get_data_duckdb(self, query: str) -> pd.DataFrame:
+    async def get_data_duckdb(self, query: str, is_encrypted: bool = True) -> pd.DataFrame:
         def _run_query():
             con = None
             try:
-                # Start in-memory DuckDB
-                con = duckdb.connect()
-
-                # Install and load extension
-                con.execute("""
-                    INSTALL httpfs;
-                    LOAD httpfs;
-                """)
-                # Attach encrypted database
-                con.execute(f"""
-                    ATTACH '{self.DUCKD_DIR}' AS enc (
-                        READ_ONLY,
-                        ENCRYPTION_KEY '{str(os.getenv("DUCKDB_KEY"))}',
-                        ENCRYPTION_CIPHER 'GCM'
-                    );
-                    USE enc;
-                """)
+                con = self._connect_duckdb(is_encrypted)
+                if is_encrypted:
+                    con.execute(f"""
+                        ATTACH '{self.path}' AS enc (
+                            READ_ONLY,
+                            ENCRYPTION_KEY '{str(os.getenv("DUCKDB_KEY"))}',
+                            ENCRYPTION_CIPHER 'GCM'
+                        );
+                    """)
+                else:
+                    con.execute(f"""
+                        ATTACH '{self.path}' AS enc (READ_ONLY);
+                    """)
+                con.execute("USE enc;")
                 return con.execute(query).fetchdf()
 
             except Exception as e:
@@ -72,6 +87,50 @@ class DataLoader:
                     con.close()
 
         return await asyncio.to_thread(_run_query)
+
+    async def save_form_data(self, df: pd.DataFrame) -> None:
+        def _run_query():
+            con = None
+            try:
+                con = self._connect_duckdb(is_encrypted=True)
+                con.execute(f"""
+                    ATTACH '{self.path}' AS enc (
+                        ENCRYPTION_KEY '{str(os.getenv("DUCKDB_KEY"))}',
+                        ENCRYPTION_CIPHER 'GCM'
+                    );
+                    USE enc;
+                """)
+                con.register("form_submission", df)
+                con.execute("""
+                    INSERT INTO whr2024_form (
+                        name,
+                        email,
+                        country,
+                        age,
+                        efficiency,
+                        accessibility,
+                        theme
+                    )
+                    SELECT
+                        name,
+                        email,
+                        country,
+                        age,
+                        efficiency,
+                        accessibility,
+                        theme
+                    FROM form_submission;
+                """)
+
+            except Exception as e:
+                print(f"DuckDB error: {e}")
+                raise
+
+            finally:
+                if con is not None:
+                    con.close()
+
+        await asyncio.to_thread(_run_query)
 
     async def get_top_happiest_countries(self, year: int, top: int) -> pd.DataFrame:
         self._require_data()

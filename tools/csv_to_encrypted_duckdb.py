@@ -29,6 +29,19 @@ con.execute(f"""
     FROM read_csv_auto('{csv_path}');
 """)
 
+# Create table for form submissions
+con.execute("""
+    CREATE TABLE whr2024_form (
+        name VARCHAR,
+        email VARCHAR,
+        country VARCHAR,
+        age INTEGER,
+        efficiency INTEGER,
+        accessibility INTEGER,
+        theme INTEGER
+    );
+""")
+
 print("Successfully created encrypted DuckDB file and imported data.")
 
 con.close()
