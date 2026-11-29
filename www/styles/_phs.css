@@ -200,3 +200,30 @@ body > .container-fluid .tab-content {
     border-color: var(--phs-color-primary) !important;
     box-shadow: 0 0 0 2px var(--phs-color-primary) !important;
 }
+
+.survey-form {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    max-width: 400px;
+    margin: 50px auto;
+}
+
+.survey-form > div:last-child {
+    display: flex;
+    justify-content: flex-end;
+    margin-right: 100px;
+}
+
+.phs-data-table {
+    display: flex;
+    flex-direction: column;
+    width: fit-content;
+    max-width: 100%;
+    margin: 50px auto;
+}
+
+.phs-data-table shiny-data-frame {
+    width: fit-content !important;
+    max-width: 100% !important;
+}

@@ -202,3 +202,6 @@ rsconnect-python/
 
 # Duckdb generated from CSV
 data/*.duckdb
+
+# Model files
+.model/
