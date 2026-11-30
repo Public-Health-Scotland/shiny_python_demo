@@ -4,8 +4,8 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-csv_path = "data/WHR2024.csv"
-db_path = "data/encrypted_data.duckdb"
+csv_path = "./data/WHR2024.csv"
+db_path = "./data/encrypted_data.duckdb"
 encryption_key = os.getenv("DUCKDB_KEY")
 
 # Start in-memory DuckDB
@@ -17,7 +17,8 @@ con.execute(f"""
     LOAD httpfs;
     ATTACH '{db_path}' AS enc (
         ENCRYPTION_KEY '{encryption_key}',
-        ENCRYPTION_CIPHER 'GCM'
+        ENCRYPTION_CIPHER 'GCM',
+        STORAGE_VERSION 'latest'
     );
     USE enc;
 """)
